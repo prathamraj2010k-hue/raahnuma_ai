@@ -1,0 +1,178 @@
+"use strict";
+
+function buildCompactEvidence(context = {}) {
+  const route = context.route || {};
+  const recommended = route.recommended || {};
+  const candidates = Array.isArray(route.routes) ? route.routes : [];
+  const sentinel = context.sentinel || {};
+  const weather = sentinel.weather || {};
+  const summary = weather.summary || {};
+  const road = sentinel.roadIntelligence || {};
+  const guardian = context.guardian || {};
+
+  const routeSummary = item => ({
+    rank: item.rank ?? null,
+    name: item.name ?? null,
+    distanceKm: item.distanceKm ?? null,
+    estimatedMinutes: item.estimatedMinutes ?? null,
+    osrmDurationMinutes: item.osrmDurationMinutes ?? null,
+    planningSpeedKmh: item.planningSpeedKmh ?? null
+  });
+
+  return {
+    journey: {
+      origin: context.originName ?? null,
+      destination: context.destinationName ?? null,
+      vehicle: context.vehicle ?? "car",
+      planningSpeedKmh: context.planningSpeedKmh ?? route.planningSpeedKmh ?? null
+    },
+    routes: {
+      status: route.status ?? "unknown",
+      selectionBasis: route.selectionBasis ?? null,
+      recommended: routeSummary(recommended),
+      candidates: candidates.slice(0, 3).map(routeSummary),
+      disclaimer: route.disclaimer ?? null
+    },
+    weather: {
+      available: weather.available === true,
+      status: weather.status ?? "unknown",
+      source: weather.source ?? null,
+      observationType: weather.observationType ?? null,
+      summary: weather.available ? {
+        minTemperatureC: summary.minTemperatureC ?? null,
+        maxTemperatureC: summary.maxTemperatureC ?? null,
+        maxRainMm: summary.maxRainMm ?? null,
+        maxWindSpeedKmh: summary.maxWindSpeedKmh ?? null
+      } : null,
+      sampledPoints: (Array.isArray(weather.points) ? weather.points : [])
+        .slice(0, 3)
+        .map(point => ({
+          available: point.available === true,
+          temperatureC: point.temperatureC ?? null,
+          feelsLikeC: point.feelsLikeC ?? null,
+          precipitationMm: point.precipitationMm ?? null,
+          rainMm: point.rainMm ?? null,
+          windSpeedKmh: point.windSpeedKmh ?? null,
+          humidityPercent: point.humidityPercent ?? null,
+          weatherCode: point.weatherCode ?? null,
+          observationTime: point.observationTime ?? null,
+          message: point.available ? null : (point.message ?? "Unknown")
+        }))
+    },
+    roadIntelligence: {
+      status: road.status ?? "unknown",
+      verifiedIncidents: Array.isArray(road.verifiedIncidents)
+        ? road.verifiedIncidents.slice(0, 3)
+        : [],
+      message: road.message ?? "Road status is unknown.",
+      sources: (Array.isArray(road.sources) ? road.sources : [])
+        .map(source => ({
+          name: source.name ?? null,
+          status: source.status ?? "unknown"
+        }))
+    },
+    safety: {
+      reminders: Array.isArray(guardian.reminders)
+        ? guardian.reminders.slice(0, 8)
+        : [],
+      disclaimer: guardian.disclaimer ?? null
+    }
+  };
+}
+
+
+const { askAI } = require("../services/ai-provider");
+
+const languageNames = {
+  en: "English",
+  ur: "Urdu",
+  roman: "Roman Urdu"
+};
+
+function demoVoice(context, language) {
+  const name = languageNames[language] || "English";
+  const route = context.route?.recommended;
+  const weather = context.sentinel?.weather;
+
+  const routeText = route
+    ? `${route.distanceKm} km, approximately ${route.durationMinutes} minutes`
+    : "A verified vehicle-specific route is unavailable.";
+
+  const weatherText = weather?.available
+    ? `${weather.temperatureC}°C, wind ${weather.windSpeedKmh} km/h`
+    : "Current weather information is unavailable.";
+
+  const messages = {
+    en: [
+      `Journey: ${context.originName} to ${context.destinationName}.`,
+      `Vehicle: ${context.vehicle}.`,
+      `Route information: ${routeText}.`,
+      `Destination weather: ${weatherText}.`,
+      "Live traffic and verified road closures are not connected.",
+      "Review the Guardian safety reminders and official local information before travelling.",
+      "Demo Mode: no AI provider was contacted."
+    ],
+    roman: [
+      `Safar: ${context.originName} se ${context.destinationName}.`,
+      `Vehicle: ${context.vehicle}.`,
+      `Route information: ${routeText}.`,
+      `Destination weather: ${weatherText}.`,
+      "Live traffic aur verified road closures ka data connected nahi hai.",
+      "Safar se pehle Guardian ki safety reminders aur official local information check karein.",
+      "Demo Mode: kisi AI provider ko call nahi kiya gaya."
+    ],
+    ur: [
+      `سفر: ${context.originName} سے ${context.destinationName}۔`,
+      `گاڑی: ${context.vehicle}۔`,
+      `راستے کی معلومات: ${routeText}۔`,
+      `منزل کا موسم: ${weatherText}۔`,
+      "لائیو ٹریفک اور تصدیق شدہ سڑکوں کی بندش کا ڈیٹا دستیاب نہیں ہے۔",
+      "سفر سے پہلے حفاظتی ہدایات اور سرکاری مقامی معلومات دیکھیں۔",
+      "ڈیمو موڈ: کسی AI سروس کو استعمال نہیں کیا گیا۔"
+    ]
+  };
+
+  return messages[language] || messages.en;
+}
+
+async function composeRecommendation({
+  context,
+  language,
+  demoMode,
+  provider,
+  model,
+  apiKey
+}) {
+  if (demoMode) {
+    return {
+      agent: "Voice",
+      status: "completed",
+      mode: "demo",
+      recommendation: demoVoice(context, language).join("\n")
+    };
+  }
+
+  const prompt = [
+    `Respond in ${languageNames[language] || "English"}.`,
+    "Prepare a concise journey recommendation.",
+    "Do not invent missing data or claim live traffic coverage.",
+    "Clearly distinguish route estimates, weather observations and unavailable information.",
+    JSON.stringify(buildCompactEvidence(context))
+  ].join("\n\n");
+
+  const recommendation = await askAI({
+    provider,
+    model,
+    apiKey,
+    prompt
+  });
+
+  return {
+    agent: "Voice",
+    status: "completed",
+    mode: "ai",
+    recommendation
+  };
+}
+
+module.exports = { composeRecommendation };
