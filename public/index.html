@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<title>Raahnuma AI — Sindh Journey Companion</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%230b1220'/%3E%3Cpath d='M14 46 29 13l21 38-18-10-18 5Z' fill='%23f59e0b'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/responsive.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">
+    <span class="logo">R</span>
+    <span><strong>Raahnuma AI</strong><small>Sindh Journey Companion</small></span>
+  </a>
+  <span class="status-pill">Four-agent journey intelligence</span>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="eyebrow">JOURNEY INTELLIGENCE FOR PAKISTAN</div>
+    <h1>Know your journey.<br><span>Travel with context.</span></h1>
+    <p>Understand available route, weather and general safety information through one coordinated AI workflow.</p>
+  </section>
+
+  <section class="layout">
+    <aside class="panel">
+      <h2>Plan your journey</h2>
+
+      <form id="journey-form">
+        <div class="field">
+          <label for="origin">STARTING POINT</label>
+          <div class="input-row">
+            <input id="origin" placeholder="e.g. Saddar, Karachi" required maxlength="160">
+            <button id="gps" class="secondary" type="button">GPS</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="destination">DESTINATION</label>
+          <input id="destination" placeholder="e.g. Hyderabad, Sindh" required maxlength="160">
+        </div>
+
+        <div class="field">
+          <label>VEHICLE TYPE</label>
+          <input value="Car" readonly aria-label="Vehicle type">
+          <small>Car routing is supported in this version.</small>
+        </div>
+        <div class="field">
+          <label for="speed">PLANNING SPEED (KM/H)</label>
+          <select id="speed">
+            <option value="30">30 km/h</option>
+            <option value="40">40 km/h</option>
+            <option value="50" selected>50 km/h</option>
+            <option value="60">60 km/h</option>
+            <option value="70">70 km/h</option>
+            <option value="80">80 km/h</option>
+            <option value="90">90 km/h</option>
+            <option value="100">100 km/h</option>
+          </select>
+          <small>Planning estimate only. Always obey posted speed limits.</small>
+        </div><div class="field">
+          <label for="language">RESPONSE LANGUAGE</label>
+          <select id="language">
+            <option value="en">English</option>
+            <option value="roman">Roman Urdu</option>
+            <option value="ur">Urdu</option>
+          </select>
+        </div>
+
+        <div class="divider"></div><h3>AI configuration</h3>
+
+        <div class="mode-switch">
+          <label><input type="radio" name="mode" value="demo" checked> Demo Mode</label>
+          <label><input type="radio" name="mode" value="ai"> AI Mode</label>
+        </div>
+
+        <div id="ai-settings" class="hidden">
+          <div class="field">
+            <label for="provider">AI PROVIDER</label>
+            <select id="provider">
+              <option value="groq">Groq</option>
+              <option value="openai">OpenAI</option>
+              <option value="gemini">Google Gemini</option>
+              <option value="anthropic">Anthropic</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="model">MODEL ID</label>
+            <input id="model" value="openai/gpt-oss-120b" maxlength="120">
+          </div>
+
+          <div class="field">
+            <label for="api-key">API KEY</label>
+            <input id="api-key" type="password" placeholder="Enter your provider key" autocomplete="off">
+            <small>Key is sent to the backend for this request only. It is not saved in browser storage.</small>
+          </div>
+        </div>
+
+        <button class="primary full" id="plan" type="submit">Analyse my journey</button>
+        <button class="secondary full clear-button" id="clear" type="button">Clear journey</button>
+        <div id="status" class="status" role="status" aria-live="polite">Ready to plan your journey.</div>
+      </form>
+    </aside>
+
+    <section class="main-column">
+      <section class="panel map-panel">
+        <div class="section-heading">
+          <h2>Journey map</h2>
+          <span class="small-label">GOOGLE MAPS</span>
+        </div>
+        <iframe id="map" title="Google Maps journey map"
+          src="https://maps.google.com/maps?q=Sindh%2C%20Pakistan&output=embed"
+          loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+          allowfullscreen></iframe>
+        <p class="muted">Map display is separate from route calculation. Route estimates come from OSRM, not the map iframe.</p>
+        <a id="directions-link" class="text-link" href="https://www.google.com/maps" target="_blank" rel="noopener">Open Google Maps</a>
+      </section>
+
+      <section class="panel">
+        <div class="section-heading">
+          <h2>Agent workflow</h2>
+          <span class="small-label">FOUR AGENTS</span>
+        </div>
+        <div class="agents">
+          <article class="agent" id="agent-sentinel"><span class="agent-number">01</span><div><strong>Sentinel</strong><small>Weather and disruption context</small></div><span class="agent-state">WAITING</span></article>
+          <article class="agent" id="agent-route"><span class="agent-number">02</span><div><strong>Route</strong><small>Route evaluation and ranking</small></div><span class="agent-state">WAITING</span></article>
+          <article class="agent" id="agent-guardian"><span class="agent-number">03</span><div><strong>Guardian</strong><small>General journey safety</small></div><span class="agent-state">WAITING</span></article>
+          <article class="agent" id="agent-voice"><span class="agent-number">04</span><div><strong>Voice</strong><small>Bilingual recommendation</small></div><span class="agent-state">WAITING</span></article>
+        </div>
+      </section>
+
+      <section class="panel" id="report">
+        <div class="section-heading"><h2>Journey report</h2><span class="small-label">ANALYSIS</span></div>
+        <div id="report-content" class="empty">Your journey analysis will appear here.</div>
+      </section>
+    </section>
+  </section>
+
+  <footer>Raahnuma AI · Built for journey awareness in Sindh · Not an emergency service.</footer>
+</main>
+<script src="/js/settings.js"></script>
+<script src="/js/map.js"></script>
+<script src="/js/journey.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>
