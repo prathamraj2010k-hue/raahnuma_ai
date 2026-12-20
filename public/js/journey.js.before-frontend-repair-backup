@@ -1,0 +1,208 @@
+"use strict";
+
+const RaahnumaJourney = (() => {
+  const $ = id => document.getElementById(id);
+
+  async function post(url, body) {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Request failed.");
+    return data;
+  }
+
+  async function geocode(query) {
+    const data = await post("/api/geocode", { query });
+    if (!data.results?.length) throw new Error(`Location not found: ${query}`);
+    return data.results[0];
+  }
+
+  function setAgent(id, state) {
+    const item = $(`agent-${id}`);
+    item.classList.remove("done", "failed");
+    if (state === "done") item.classList.add("done");
+    if (state === "failed") item.classList.add("failed");
+    item.querySelector(".agent-state").textContent = state.toUpperCase();
+  }
+
+  function resetAgents() {
+    ["sentinel", "route", "guardian", "voice"].forEach(id => setAgent(id, "waiting"));
+  }
+
+  function esc(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[char]);
+  }
+
+  function checkedValues(name) {
+    return [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(item => item.value);
+  }
+
+  function formatList(values, labels) {
+    if (!values?.length) return "<p>None selected.</p>";
+    return `<ul>${values.map(value => `<li>${esc(labels[value] || value)}</li>`).join("")}</ul>`;
+  }
+
+  function renderReport(data) {
+    const report = $("report-content");
+    const { journey, agents } = data;
+    const route = agents.route.recommended;
+    const weather = agents.sentinel.weather;
+    const safety = agents.guardian.reminders || [];
+    const manual = agents.sentinel.manualContext || {};
+
+    const obstacleLabels = {
+      construction: "Road construction",
+      closure: "Road closure",
+      accident: "Accident reported",
+      waterlogging: "Waterlogging / flooding",
+      road_damage: "Damaged road",
+      checkpoint: "Checkpoint / diversion"
+    };
+    const conditionLabels = {
+      rain: "Rain",
+      fog: "Fog",
+      strong_wind: "Strong wind",
+      extreme_heat: "Extreme heat"
+    };
+    const trafficLabels = {
+      unknown: "Unknown / not reported",
+      normal: "Normal",
+      moderate: "Moderate",
+      heavy: "Heavy"
+    };
+    const timingLabels = {
+      now: "Depart now",
+      scheduled: "Scheduled departure",
+      arrival: "Preferred arrival",
+      flexible: "Flexible timing"
+    };
+    const preferenceLabels = {
+      fastest: "Fastest available estimate",
+      shortest: "Shorter distance",
+      avoid_closures: "Avoid reported road closures"
+    };
+
+    const routeHtml = route
+      ? `<div class="metric-row">
+          <div class="metric"><strong>${esc(route.distanceKm)} km</strong><small>Route distance</small></div>
+          <div class="metric"><strong>${esc(route.durationMinutes)} min</strong><small>Estimated duration</small></div>
+          <div class="metric"><strong>${esc(agents.route.routes.length)}</strong><small>Route candidates</small></div>
+        </div>
+        <p>Ranking basis: ${esc(agents.route.selectionBasis)}. Estimates are not live traffic predictions.</p>`
+      : `<p>${esc(agents.route.message)}</p>`;
+
+    const weatherHtml = weather.available
+      ? `<p>Temperature: ${esc(weather.temperatureC)} °C · Feels like: ${esc(weather.feelsLikeC)} °C</p>
+         <p>Humidity: ${esc(weather.humidityPercent)}% · Wind: ${esc(weather.windSpeedKmh)} km/h · Rain: ${esc(weather.rainMm)} mm</p>
+         <small>Source: ${esc(weather.source)} · ${esc(weather.observationTime)}</small>`
+      : `<p>${esc(weather.message || "Weather unavailable.")}</p>`;
+
+    const timingText = manual.timing === "scheduled"
+      ? `Scheduled departure: ${esc(manual.scheduleTime || "Not provided")}`
+      : manual.timing === "arrival"
+        ? `Preferred arrival: ${esc(manual.arrivalTime || "Not provided")}`
+        : (timingLabels[manual.timing] || "Not specified");
+
+    report.innerHTML = `
+      <div class="report-section">
+        <h3>${esc(journey.origin)} → ${esc(journey.destination)}</h3>
+        <p>Vehicle: ${esc(journey.vehicle)} · Mode: ${esc(data.mode)}</p>
+      </div>
+      <div class="report-section"><h3>Route analysis</h3>${routeHtml}
+        <p>Selected preference: ${esc(preferenceLabels[manual.routePreference] || "Not specified")}</p>
+      </div>
+      <div class="report-section"><h3>Sentinel · Weather context</h3>${weatherHtml}
+        <p>${esc(agents.sentinel.disruptions.message)}</p>
+      </div>
+      <div class="report-section">
+        <h3>Traffic and road conditions</h3>
+        <p><strong>Source:</strong> User-reported information, not independently verified.</p>
+        <p><strong>Traffic level:</strong> ${esc(trafficLabels[manual.traffic] || "Unknown")}</p>
+        <p><strong>Reported obstacles:</strong></p>
+        ${formatList(manual.obstacles, obstacleLabels)}
+        <p><strong>Observed weather conditions:</strong></p>
+        ${formatList(manual.conditions, conditionLabels)}
+      </div>
+      <div class="report-section">
+        <h3>Departure planning</h3>
+        <p>${timingText}</p>
+        <p>Time values use the local time zone of the device where they were entered.</p>
+      </div>
+      <div class="report-section"><h3>Guardian · Safety reminders</h3>
+        <ul>${safety.map(item => `<li>${esc(item)}</li>`).join("")}</ul>
+        <p>${esc(agents.guardian.disclaimer)}</p>
+      </div>
+      <div class="report-section"><h3>Voice · Journey recommendation</h3>
+        <p>${esc(data.recommendation).replace(/\n/g, "<br>")}</p>
+      </div>
+      <div class="notice">Manual road reports are not verified live incidents. No verified live traffic or road-closure feed is connected. Check official local information before travelling.</div>
+    `;
+
+    setAgent("sentinel", "done");
+    setAgent("route", agents.route.status === "completed" ? "done" : "failed");
+    setAgent("guardian", "done");
+    setAgent("voice", "done");
+  }
+
+  async function run() {
+    const originName = $("origin").value.trim();
+    const destinationName = $("destination").value.trim();
+    const language = $("language").value;
+    const modeInput = document.querySelector('input[name="mode"]:checked');
+    const provider = $("provider").value;
+    const model = $("model").value.trim();
+    const apiKey = $("api-key").value;
+    const speedKmh = Number($("speed").value);
+    const vehicle = "car";
+
+    if (!modeInput) throw new Error("Select Demo Mode or AI Mode.");
+    const mode = modeInput.value;
+
+    if (!originName || !destinationName) {
+      throw new Error("Enter both starting point and destination.");
+    }
+
+    if (originName.toLowerCase() === destinationName.toLowerCase()) {
+      throw new Error("Starting point and destination must be different.");
+    }
+
+    if (!Number.isFinite(speedKmh) || speedKmh < 20 || speedKmh > 100) {
+      throw new Error("Select a planning speed between 20 and 100 km/h.");
+    }
+
+    if (mode === "ai" && (!model || !apiKey)) {
+      throw new Error("AI Mode requires a model ID and API key.");
+    }
+
+    resetAgents();
+
+    const origin = await geocode(originName);
+    const destination = await geocode(destinationName);
+
+    RaahnumaMap.showDirections(originName, destinationName);
+
+    const result = await post("/api/journey", {
+      origin,
+      destination,
+      originName,
+      destinationName,
+      vehicle,
+      speedKmh,
+      language,
+      demoMode: mode === "demo",
+      provider,
+      model,
+      apiKey
+    });
+
+    renderReport(result);
+    return result;
+  }
+
+  return { run };
+})();
