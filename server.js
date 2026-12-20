@@ -368,10 +368,21 @@ if (require.main === module) {
   });
 }
 
-module.exports = {
+function vercelHandler(req, res) {
+  handle(req, res).catch(error => {
+    if (res.headersSent) return;
+
+    send(res, error.status || 500, {
+      error: error.message || "Unexpected server error.",
+      code: error.code || "REQUEST_FAILED"
+    });
+  });
+}
+
+module.exports = Object.assign(vercelHandler, {
   handle,
   routeHandler,
   geocodeHandler,
   journeyHandler,
   vehicleNotice
-};
+});
