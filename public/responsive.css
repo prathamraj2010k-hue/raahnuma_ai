@@ -1,0 +1,16 @@
+@media(max-width:900px){
+  .layout{grid-template-columns:1fr}
+  .hero{padding-top:18px}
+}
+@media(max-width:560px){
+  .top{padding:16px}
+  .wrap{padding:5px 14px 25px}
+  .status-pill{display:none}
+  .panel{padding:14px}
+  .agents{grid-template-columns:1fr}
+  #map{height:290px}
+  .input-row{align-items:stretch}
+  .input-row button{padding:10px}
+  .agent{gap:8px}
+  .agent-state{font-size:8px}
+}
