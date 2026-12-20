@@ -1,0 +1,14 @@
+{
+    "name":  "raahnuma-ai-osm",
+    "version":  "1.0.0",
+    "private":  true,
+    "description":  "Raahnuma AI - OpenStreetMap travel companion",
+    "scripts":  {
+                    "start":  "node server.js",
+                    "dev":  "node --watch server.js",
+                    "test":  "node --test server.test.js"
+                },
+    "engines":  {
+                    "node":  "\u003e=18.17.0"
+                }
+}
