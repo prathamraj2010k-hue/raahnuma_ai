@@ -19,7 +19,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .brand{display:flex;align-items:center;gap:12px;color:var(--text);text-decoration:none}
 .brand strong,.brand small{display:block}
 .brand small{color:var(--muted);font-size:12px}
-.logo{width:44px;height:44px;border-radius:13px;background:linear-gradient(135deg,#f59e0b,#fb923c);display:grid;place-items:center;color:#20170a;font-size:23px;font-weight:900}
+.logo{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background-image:url('/images/Glossy R Navigation Logo.png');background-size:cover;background-repeat:no-repeat;background-position:center;}
 .status-pill,.small-label{font-size:11px;color:#a7f3d0;background:#064e3b55;border:1px solid #047857;padding:6px 10px;border-radius:99px}
 .wrap{max-width:1320px;margin:auto;padding:10px 25px 35px}
 .hero{padding:32px 0 28px}
